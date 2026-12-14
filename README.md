@@ -1,145 +1,118 @@
-# 🏛️ Municipal AI Legal Framework (ALUP)
+<div align="center">
 
-> Sistema multi-agente de IA que automatiza la elaboración de informes de alegaciones y la aplicación de legislación en expedientes sancionadores del Ayuntamiento de Madrid — de horas a segundos.
+<img src="assets/workflow_overview.png" alt="Vista general del workflow ALUP en n8n" width="100%" />
 
----
+# ALUP · Sistema multi-agente legal
 
-## 📌 El problema
+**Informes de alegaciones para la inspección de sanidad pública, de horas a segundos.**
 
-Una inspectora de sanidad pública del Ayuntamiento de Madrid tardaba horas en:
-- ❌ Determinar qué legislación aplicar en cada expediente sancionador
-- ❌ Elaborar informes de alegaciones manualmente
-- ❌ Consultar y cruzar reglamentos CE, leyes autonómicas, decretos y ordenanzas municipales
+Cinco agentes de IA en n8n que leen la consulta o el expediente, eligen la normativa aplicable entre 29 documentos y redactan el informe.
+Hecho para la inspección de sanidad pública del Ayuntamiento de Madrid.
 
-**El trabajo en derecho administrativo exige precisión jurídica total — un error de legislación invalida el expediente.**
+[Workflow](workflow/alup_workflow.json) · [Arquitectura](docs/arquitectura.md) · [Portfolio](https://marcoscarbajoechalecu.github.io/Portfolio/)
 
----
-
-## ✅ La solución
-
-Sistema multi-agente construido en **n8n** con 5 agentes de IA especializados que automatiza el proceso de principio a fin: desde la recepción del expediente hasta la generación del informe estructurado con normativa aplicable y criterios de sanción.
+</div>
 
 ---
 
-## 🏗️ Arquitectura del sistema
+## Por qué
 
-![Workflow completo](assets/workflow_overview.png)
+Una inspectora de sanidad pública del Ayuntamiento de Madrid tardaba horas en cada informe de alegaciones: decidir qué legislación aplica al expediente sancionador y cruzar reglamentos europeos, leyes autonómicas, decretos y ordenanzas municipales. En derecho administrativo un error de legislación invalida el expediente, así que no vale una respuesta aproximada.
 
-### Fase 1 — Entrada y Control
-![Entrada y Control](assets/fase1_entrada.png)
+ALUP reparte el corpus legal entre agentes especializados. Cada uno trabaja con un contexto pequeño y de su materia, y el informe sale en segundos.
 
-Recepción de la consulta (texto o PDF vía Google Drive), procesamiento inicial y preparación de datos.
-
-### Fase 2 — Clasificación y Agentes Experto
-![Clasificación](assets/fase2_clasificacion.png)
-
-Text Classifier que deriva automáticamente al agente especializado según la materia:
-
-| Agente | Especialidad |
-|---|---|
-| Agente_Delegaciones | Competencias municipales y distritales |
-| Agente_Animales | Leyes de protección animal y reglamentos |
-| AGENTE_ALIMENTACIÓN_T | APPCC, Microbiología y Control sanitario |
-| AGENTE_ALIMENTACIÓN_P | Marco legal alimentario |
-| Agente_Venta | Venta ambulante: Ley + Decreto + Ordenanza |
-
-### Fase 3 — Cerebro del Sistema
-![Cerebro](assets/fase3_cerebro.png)
-
-Recuperación de memoria contextual, procesamiento del documento, generación de respuesta con precisión jurídica y entrega al usuario.
-
----
-
-## 📊 Cobertura de documentos legales
-
-| Área | Documentos |
-|---|---|
-| Delegaciones | 2 (Distritos + Vicealcaldía) |
-| Animales | 8 (Leyes protección + Reglamentos) |
-| Higiene | 8 (APPCC + Microbiología + Control) |
-| Marco Legal | 8 (Etiquetado + Consumo + Licencias) |
-| Venta Ambulante | 3 (Ley + Decreto + Ordenanza) |
-| **Total** | **29 documentos normativos** |
-
----
-
-## ⚙️ Características técnicas
-
-- **29 nodos operativos** organizados en 5 fases
-- **Clasificación múltiple:** una consulta activa varios agentes en paralelo
-- **Sistema de puntuación 1-100** (solo relevancia ≥50)
-- **TOP 3 documentos** por respuesta para optimizar eficiencia
-- **Memoria contextual** entre turnos gestionada con Redis
-- **Gestión documental** con Airtable + Google Drive
-
----
-
-## 🛠️ Stack tecnológico
-
-| Tecnología | Rol |
-|---|---|
-| **n8n** | Orquestación del workflow multi-agente |
-| **OpenAI** | Modelos de lenguaje principales |
-| **OpenRouter** | Modelos alternativos por agente |
-| **Redis** | Memoria contextual entre turnos |
-| **Airtable** | Gestión documental y trazabilidad |
-| **Google Drive** | Procesamiento de PDFs de expedientes |
-
----
-
-## 📁 Estructura del repositorio
+## Cómo funciona
 
 ```
-municipal-ai-legal-framework/
+Chat (texto o PDF) → Clasificador → 5 agentes expertos → Selección TOP 3 → Lectura de PDFs → Informe
+```
+
+1. **Entrada.** El workflow arranca con un mensaje de chat. Si trae un PDF adjunto, extrae su texto y lo une a la pregunta.
+2. **Clasificación.** Un Text Classifier envía la consulta al agente de su materia.
+3. **Agentes expertos.** Cada agente lee los resúmenes de sus documentos (guardados en Airtable) y puntúa su relevancia de 1 a 100. Solo pasan los que llegan a 50.
+4. **Priorización.** Un modelo de OpenAI une las propuestas y se queda con los 3 documentos más relevantes.
+5. **Lectura.** Descarga esos PDFs de Google Drive, extrae el texto y lo guarda en Redis como memoria temporal de la ejecución.
+6. **Respuesta.** El agente final redacta el informe solo con esos documentos y borra la memoria temporal.
+
+<details>
+<summary>Las tres fases en n8n</summary>
+
+![Fase 1: entrada y control](assets/fase1_entrada.png)
+![Fase 2: clasificación y agentes expertos](assets/fase2_clasificacion.png)
+![Fase 3: cerebro del sistema](assets/fase3_cerebro.png)
+
+</details>
+
+## Funcionalidades
+
+- **5 agentes especializados**: delegaciones, animales, higiene y control alimentario, marco legal y consumo, y venta ambulante.
+- **29 documentos normativos** repartidos por materia:
+
+  | Área | Documentos |
+  | --- | ---: |
+  | Delegaciones (distritos y vicealcaldía) | 2 |
+  | Animales | 8 |
+  | Higiene y control (APPCC, microbiología) | 8 |
+  | Marco legal y consumo (etiquetado, licencias) | 8 |
+  | Venta ambulante (ley, decreto, ordenanza) | 3 |
+
+- **Puntuación de relevancia** de 1 a 100, con corte en 50 y un máximo de 3 documentos por respuesta.
+- **Expedientes en PDF**: el texto del PDF adjunto entra junto con la pregunta.
+- **Memoria en Redis** por ejecución, que se borra al terminar.
+- **Catálogo en Airtable**: el equipo puede cambiar los resúmenes de la normativa sin tocar el workflow.
+
+## Stack
+
+- **n8n**: orquesta el workflow y los agentes (nodos de LangChain).
+- **OpenAI**: análisis y priorización de documentos, y síntesis de la respuesta.
+- **OpenRouter**: modelos de los agentes expertos (Claude y Gemini).
+- **Redis**: memoria temporal del texto de los documentos.
+- **Airtable**: catálogo con el resumen de cada documento normativo.
+- **Google Drive**: almacén de los PDFs de la normativa.
+
+## Primeros pasos
+
+Necesitas una instancia de n8n (cloud o self-hosted) y cuentas en los servicios del stack.
+
+1. Clona el repositorio:
+
+   ```bash
+   git clone https://github.com/MarcosCarbajoEchalecu/n8n-multi-agent-legal-system.git
+   ```
+
+2. En n8n, ve a **Workflows → Import from file** y elige `workflow/alup_workflow.json`.
+3. Crea estas credenciales en n8n y asígnalas a sus nodos (el JSON no las incluye):
+   - OpenAI API
+   - OpenRouter API
+   - Redis (host y puerto)
+   - Airtable (token personal)
+   - Google Drive OAuth2
+4. Cambia los recursos que apuntan a mi cuenta:
+   - el ID de la carpeta de Drive en el nodo **Buscar Documentos en Google Drive**;
+   - la base y la tabla en el nodo **Airtable1** (necesita un campo `Resumen` por documento).
+5. Activa el workflow y escribe en el chat de n8n.
+
+Las claves se guardan como credenciales de n8n. No las subas al repositorio.
+
+## Estructura del proyecto
+
+```
+n8n-multi-agent-legal-system/
 ├── workflow/
-│   └── alup_workflow.json     # Workflow completo de n8n
+│   └── alup_workflow.json     # Workflow de n8n para importar
 ├── docs/
-│   └── arquitectura.md        # Documentación técnica
-├── assets/
-│   ├── workflow_overview.png  # Vista general del workflow
-│   ├── fase1_entrada.png
-│   ├── fase2_clasificacion.png
-│   └── fase3_cerebro.png
+│   └── arquitectura.md        # Decisiones de diseño y flujo de memoria
+├── assets/                    # Capturas del workflow por fases
 └── README.md
 ```
 
----
+## Autor
 
-## 🚀 Cómo importar el workflow
+**Marcos Carbajo Echalecu**
 
-1. Abre tu instancia de n8n
-2. **Workflows → Import from file**
-3. Selecciona `workflow/alup_workflow.json`
-4. Configura las credenciales:
-   - OpenAI API Key
-   - OpenRouter API Key
-   - Redis (host + port)
-   - Airtable API Key
-   - Google Drive OAuth
+- LinkedIn: [marcos-carbajo](https://www.linkedin.com/in/marcos-carbajo)
+- Portfolio: [marcoscarbajoechalecu.github.io/Portfolio](https://marcoscarbajoechalecu.github.io/Portfolio/)
 
----
+## Licencia
 
-## ⚙️ Variables de entorno necesarias
-
-```env
-OPENAI_API_KEY=sk-...
-OPENROUTER_API_KEY=sk-or-...
-REDIS_HOST=localhost
-REDIS_PORT=6379
-AIRTABLE_API_KEY=pat...
-```
-
-> ⚠️ **Nunca subas estas claves al repositorio.**
-
----
-
-## 📈 Impacto
-
-- ⏱️ De **horas** a **segundos** en la elaboración de informes
-- ⚖️ Precisión jurídica requerida para derecho administrativo y sector público
-- 📄 29 documentos normativos cubiertos automáticamente
-- 🔄 3 meses de desarrollo para orquestar 5 agentes con bases de conocimiento distintas
-
----
-
-*Desarrollado para el Ayuntamiento de Madrid 🏛️ — Inspección de Sanidad Pública*
+MIT. Consulta el fichero [LICENSE](LICENSE).
